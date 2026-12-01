@@ -1,5 +1,11 @@
 # Release Notes for Formie Import
 
+## 1.1.2 - 2026-12-01
+
+### Security
+- File names read from a file upload column are URL-decoded before their directory part is stripped, so an encoded path separator can no longer make `--filesDir` pick up a file outside that folder.
+- The run step only accepts the temporary CSV written by the mapping step (a `formie-import-*.csv` file directly in Craft's temp folder), instead of any path under a folder starting with the temp path.
+
 ## 1.1.1 - 2026-09-23
 
 ### Fixed
