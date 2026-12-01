@@ -572,7 +572,14 @@ class FormieImportService extends Component
 
         foreach (array_filter(array_map('trim', explode(',', $value))) as $item) {
             $path = parse_url($item, PHP_URL_PATH) ?: $item;
-            $filename = urldecode(basename($path));
+            // Decode before taking the base name: an encoded separator (`%2F`, `%5C`)
+            // would otherwise survive basename() and let a cell point outside `filesDir`.
+            $filename = basename(str_replace('\\', '/', urldecode($path)));
+
+            if ($filename === '' || $filename === '.' || $filename === '..') {
+                $warnings[] = "Row {$row}: invalid file name \"{$item}\", left out of \"{$field->handle}\".";
+                continue;
+            }
 
             $asset = Asset::find()
                 ->volumeId($volume->id)

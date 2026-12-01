@@ -155,7 +155,7 @@ class FormieImportController extends Controller
 
         $formHandle = $this->request->getBodyParam('formHandle');
         $isAllForms = ($formHandle === '_all');
-        $tempPath = $this->request->getBodyParam('tempPath');
+        $tempPath = $this->resolveTempPath($this->request->getBodyParam('tempPath'));
         $uniqueFieldsParam = $this->request->getBodyParam('uniqueFields', []);
         $uniqueFields = is_array($uniqueFieldsParam) ? implode(',', $uniqueFieldsParam) : (string)$uniqueFieldsParam;
         $formNameFilter = $this->request->getBodyParam('formNameFilter', '');
@@ -164,8 +164,7 @@ class FormieImportController extends Controller
         $preserveMeta = (bool)$this->request->getBodyParam('preserveMeta', false);
         $mappingData = $this->request->getBodyParam('mapping', []);
 
-        $baseTmpPath = realpath(Craft::$app->getPath()->getTempPath());
-        if (!$tempPath || !file_exists($tempPath) || strpos(realpath($tempPath), $baseTmpPath) !== 0) {
+        if ($tempPath === null) {
             Craft::$app->getSession()->setError(Craft::t('craft-formie-import', 'CSV file expired. Please upload again.'));
             return $this->redirect('craft-formie-import');
         }
@@ -284,6 +283,29 @@ class FormieImportController extends Controller
             'preserveMeta' => $preserveMeta,
             'mapping' => $mappingData,
         ]);
+    }
+
+    /**
+     * Returns the real path of an upload written by the mapping step, or null.
+     *
+     * The path travels through a hidden form field, so it is only trusted when it
+     * names a `formie-import-<random>.csv` file sitting directly in Craft's temp
+     * folder. Anything else could make the run step read, then delete, another file.
+     */
+    private function resolveTempPath(mixed $tempPath): ?string
+    {
+        if (!is_string($tempPath) || !preg_match('/^formie-import-[A-Za-z0-9_-]{16}\.csv$/', basename($tempPath))) {
+            return null;
+        }
+
+        $realPath = realpath($tempPath);
+        $baseTmpPath = realpath(Craft::$app->getPath()->getTempPath());
+
+        if ($realPath === false || $baseTmpPath === false || !is_file($realPath) || dirname($realPath) !== $baseTmpPath) {
+            return null;
+        }
+
+        return $realPath;
     }
 
     /**
